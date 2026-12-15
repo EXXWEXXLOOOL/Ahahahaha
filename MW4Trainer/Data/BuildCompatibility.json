@@ -1,0 +1,9 @@
+{
+  "executable": "sp26-cod.exe",
+  "userPath": "C:\\Games\\Call of Duty Modern Warfare 4\\sp26\\sp26-cod.exe",
+  "observedSha256": "69BCA6D6E9DD874D0E9B194A300F1DDF9FFC264B1081F78E0E4E7D7FF4C0408E",
+  "publicToolkitSupportedSha256": "b658c6b3096841240a12ccd820f65a6517fe3be63b5489ed9ee55628d4eb3475",
+  "compatibility": "unsupported-by-public-toolkit",
+  "evidence": "The exact observed hash appears in the public MW4 Campaign Toolkit discussion where a user reports Game build mismatch. The toolkit states it rejects different executable fingerprints.",
+  "nextStep": "Develop a separate adapter only after independent, build-specific validation. Do not reuse offsets or signatures from the supported Steam build."
+}
