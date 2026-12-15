@@ -21,11 +21,16 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
+      - name: Restore
+        run: dotnet restore .\MW4Trainer\MW4Trainer.csproj
       - name: Build
-        run: dotnet build .\MW4Trainer\MW4Trainer.csproj --configuration Release
-      - name: Upload Windows build
+        run: dotnet build .\MW4Trainer\MW4Trainer.csproj --configuration Release --no-restore
+      - name: Publish self-contained Windows x64 app
+        run: dotnet publish .\MW4Trainer\MW4Trainer.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output .\artifacts\MW4Trainer-win-x64
+      - name: Upload Windows trainer
         uses: actions/upload-artifact@v4
         with:
-          name: MW4Trainer-Windows-x64
-          path: MW4Trainer/bin/Release/net8.0-windows/
+          name: MW4Trainer-win-x64
+          path: artifacts/MW4Trainer-win-x64/
           if-no-files-found: error
+          retention-days: 30
