@@ -1,48 +1,65 @@
 # MW4 Single Player Trainer
 
-Independent Windows Forms/.NET 8 project for an offline campaign trainer UI.
+Independent Windows Forms/.NET 8 desktop project for offline loadout and trainer-profile preparation.
 
-## Current state
+## Current functionality
 
-- Reads a public launch weapon catalogue (33 Multiplayer/DMZ launch weapons).
+- Reads a 33-entry public Multiplayer/DMZ launch weapon catalogue.
 - Searches and filters weapon names by category.
-- Builds local JSON loadout templates with attachment-slot selections.
-- Detects the campaign process name `sp26-cod.exe`.
-- Includes a local executable fingerprint diagnostic script.
+- Shows catalogue metadata and Apex variant names where present.
+- Selects attachment **slot types** for a local loadout preset.
+- Exports a loadout as JSON.
+- Saves and loads trainer profiles (loadout + selected profile options) as JSON.
+- Detects the process name `sp26-cod.exe`.
+- Includes a read-only executable SHA-256 checker.
 
-**Not implemented:** weapon spawning, in-game attachment application, process-memory modification, game injection, time control, AI control, or other gameplay effects. The displayed attachment slots are slot types, not individual attachment items. The public launch catalogue does not prove that these items exist in every campaign mission.
+## Important scope limitation
 
-## Build
+This repository currently provides a local preset editor and process detector, **not an in-game trainer adapter**. Weapon spawning, applying attachments, ammo/grenade changes, player stats, AI changes, time control, memory writes, and injection are not implemented. Checkboxes labelled "PRESET ONLY" only save preferences; they do not change gameplay.
+
+The catalogue is explicitly Multiplayer/DMZ launch data. Campaign mission availability and internal game asset identifiers have not been independently verified. Local catalogue IDs are project keys, not spawn IDs.
+
+## Download a ready-to-run Windows build
+
+1. Open the repository's [Actions page](https://github.com/EXXWEXXLOOOL/Ahahahaha/actions).
+2. Open the newest successful **Build MW4 Trainer** run.
+3. Under **Artifacts**, download `MW4Trainer-win-x64`.
+4. Extract the ZIP and run `MW4Trainer.exe`.
+
+The workflow publishes a self-contained Windows x64 build; a separate .NET runtime installation should not be required.
+
+## Build from source
 
 Requirements: Windows 10/11 and .NET 8 SDK.
 
 ```powershell
+dotnet restore .\MW4Trainer\MW4Trainer.csproj
 dotnet build .\MW4Trainer\MW4Trainer.csproj -c Release
 dotnet run --project .\MW4Trainer\MW4Trainer.csproj
 ```
 
-## Your executable build
+## User-provided executable fingerprint
 
-User-provided path:
+Path:
 `C:\Games\Call of Duty Modern Warfare 4\sp26\sp26-cod.exe`
 
 Observed SHA-256:
 `69BCA6D6E9DD874D0E9B194A300F1DDF9FFC264B1081F78E0E4E7D7FF4C0408E`
 
-The public MW4 Campaign Toolkit page documents a different supported Steam executable hash:
+The public Campaign Toolkit page documents a different supported Steam executable hash:
 `b658c6b3096841240a12ccd820f65a6517fe3be63b5489ed9ee55628d4eb3475`
 
-The exact observed hash from this user was also posted in the Toolkit's public discussion with a report of "Game build mismatch"; the toolkit's loader reports it rejects a different hash and does not load its DLL. This does not establish a safe or compatible adapter for this executable.
+The observed hash was reported in that Toolkit's public discussion with a "Game build mismatch" response. This is evidence that the published Toolkit does not support this executable fingerprint; it does not identify a compatible adapter for this build.
 
-Run `tools\Check-Build.ps1` to verify the hash locally. The script only reads the file and computes SHA-256.
+Run `tools\Check-Build.ps1` to verify the hash locally. The script only reads the executable and computes SHA-256.
 
 ## Data provenance
 
-Weapon names/categories and attachment slot types are based on Activision's official Multiplayer/DMZ launch overview:
+Weapon names, categories, and attachment slot types are attributed to the official Multiplayer/DMZ launch overview:
 https://www.callofduty.com/blog/2026/10/call-of-duty-modern-warfare-4-launch-multiplayer-operators-weapons-equipment-create-a-class
 
-Campaign mission availability must be verified separately. Local JSON weapon IDs are project keys only, not game asset IDs.
+Campaign availability must be verified separately.
 
-## Safety and compatibility
+## Compatibility and safe testing
 
-Do not reuse offsets, hooks, signatures, or DLLs from a different executable fingerprint. Do not load campaign modifications in Multiplayer, DMZ, Warzone, or COD HQ. Keep backups of local saves before testing any future offline-only adapter.
+Do not reuse offsets, hooks, signatures, or DLLs from a different executable fingerprint. Do not load campaign modifications in Multiplayer, DMZ, Warzone, or COD HQ. Back up local saves before testing any future offline-only adapter.
