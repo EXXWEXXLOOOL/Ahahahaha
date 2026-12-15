@@ -12,6 +12,7 @@ Independent Windows Forms/.NET 8 desktop project for offline loadout and trainer
 - Saves and loads trainer profiles (loadout + selected profile options) as JSON.
 - Detects the process name `sp26-cod.exe`.
 - Includes a read-only executable SHA-256 checker.
+- Validates catalogue structure, required fields, and duplicate IDs/names/slots in CI.
 
 ## Important scope limitation
 
@@ -37,6 +38,14 @@ dotnet restore .\MW4Trainer\MW4Trainer.csproj
 dotnet build .\MW4Trainer\MW4Trainer.csproj -c Release
 dotnet run --project .\MW4Trainer\MW4Trainer.csproj
 ```
+
+To validate the catalogue independently:
+
+```powershell
+.\tools\Validate-Catalog.ps1
+```
+
+The validator checks JSON structure and duplicate/empty catalogue fields. It does **not** prove that an item exists in the campaign or can be spawned in-game.
 
 ## User-provided executable fingerprint
 
