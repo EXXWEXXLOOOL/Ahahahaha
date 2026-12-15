@@ -407,7 +407,8 @@ public sealed class MainForm : Form
         try
         {
             var info = new FileInfo(picker.FileName);
-            var hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(picker.FileName)));
+            using var executableStream = File.OpenRead(picker.FileName);
+            var hash = Convert.ToHexString(SHA256.HashData(executableStream));
             var result = hash.Equals(toolkitHash, StringComparison.OrdinalIgnoreCase)
                 ? "MATCHES_PUBLIC_TOOLKIT_HASH"
                 : hash.Equals(observedHash, StringComparison.OrdinalIgnoreCase)
