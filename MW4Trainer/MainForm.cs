@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Drawing;
+using System.Text.Json;
 
 namespace MW4Trainer;
 
@@ -7,6 +8,10 @@ public sealed class MainForm : Form
 {
     private readonly Label _connection = new();
     private readonly System.Windows.Forms.Timer _poll = new() { Interval = 1500 };
+    private readonly ComboBox _weaponSlot = new();
+    private readonly ComboBox _weaponClass = new();
+    private readonly CheckedListBox _attachments = new();
+    private readonly TextBox _loadoutName = new();
 
     private static readonly (string Group, string[] Features)[] Sections =
     [
@@ -21,8 +26,8 @@ public sealed class MainForm : Form
     public MainForm()
     {
         Text = "MW4 // SINGLE PLAYER TRAINER";
-        MinimumSize = new Size(780, 650);
-        Size = new Size(900, 760);
+        MinimumSize = new Size(800, 700);
+        Size = new Size(940, 850);
         BackColor = Color.FromArgb(15, 18, 22);
         ForeColor = Color.Gainsboro;
         Font = new Font("Segoe UI", 9F);
@@ -35,7 +40,7 @@ public sealed class MainForm : Form
         _connection.ForeColor = Color.SandyBrown;
         _connection.AutoSize = true;
         _connection.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        _connection.Location = new Point(640, 27);
+        _connection.Location = new Point(700, 27);
         header.Controls.AddRange([title, subtitle, _connection]);
         Controls.Add(header);
 
@@ -44,7 +49,7 @@ public sealed class MainForm : Form
             Dock = DockStyle.Top,
             Height = 52,
             Padding = new Padding(18, 10, 18, 6),
-            Text = "UI SCAFFOLD: feature switches are placeholders until a verified MW4 campaign adapter is available.",
+            Text = "DEVELOPMENT BUILD: loadout editor saves presets; in-game weapon injection needs a verified campaign adapter.",
             ForeColor = Color.FromArgb(235, 190, 110),
             BackColor = Color.FromArgb(43, 35, 24),
             TextAlign = ContentAlignment.MiddleLeft
@@ -62,6 +67,8 @@ public sealed class MainForm : Form
         };
         Controls.Add(scroll);
 
+        scroll.Controls.Add(BuildArsenalPanel());
+
         foreach (var section in Sections)
         {
             var group = new GroupBox
@@ -69,7 +76,7 @@ public sealed class MainForm : Form
                 Text = section.Group,
                 ForeColor = Color.FromArgb(110, 190, 180),
                 Font = new Font("Segoe UI", 10, FontStyle.Bold),
-                Width = 820,
+                Width = 850,
                 Height = section.Features.Length * 39 + 42,
                 Padding = new Padding(14, 12, 14, 8),
                 Margin = new Padding(0, 0, 0, 14)
@@ -117,17 +124,138 @@ public sealed class MainForm : Form
         footer.Controls.Add(help);
         Controls.Add(footer);
 
+        KeyPreview = true;
+        KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.F5) RefreshGameStatus();
+            if (e.KeyCode == Keys.F1)
+                MessageBox.Show("The arsenal page currently builds and exports loadout presets. Applying them inside the game is not yet implemented.", "MW4 Trainer", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        };
+
         _poll.Tick += (_, _) => RefreshGameStatus();
         _poll.Start();
         RefreshGameStatus();
     }
 
+    private Control BuildArsenalPanel()
+    {
+        var group = new GroupBox
+        {
+            Text = "ARSENAL  /  LOADOUT BUILDER",
+            ForeColor = Color.FromArgb(110, 190, 180),
+            Font = new Font("Segoe UI", 10, FontStyle.Bold),
+            Width = 850,
+            Height = 330,
+            Padding = new Padding(14, 14, 14, 10),
+            Margin = new Padding(0, 0, 0, 16)
+        };
+
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 6 };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 32));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 68));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 25));
+
+        _loadoutName.Text = "My loadout";
+        StyleInput(_loadoutName);
+        AddField(layout, 0, "Preset name", _loadoutName);
+
+        _weaponSlot.DropDownStyle = ComboBoxStyle.DropDownList;
+        _weaponSlot.Items.AddRange(["Primary weapon", "Secondary weapon"]);
+        _weaponSlot.SelectedIndex = 0;
+        StyleInput(_weaponSlot);
+        AddField(layout, 1, "Weapon slot", _weaponSlot);
+
+        _weaponClass.DropDownStyle = ComboBoxStyle.DropDownList;
+        _weaponClass.Items.AddRange(["Assault rifle", "SMG", "Shotgun", "LMG", "Marksman rifle", "Sniper rifle", "Pistol", "Melee"]);
+        _weaponClass.SelectedIndex = 0;
+        StyleInput(_weaponClass);
+        AddField(layout, 2, "Weapon class", _weaponClass);
+
+        var attachLabel = new Label { Text = "Attachments (preset fields)", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Color.Gainsboro };
+        layout.Controls.Add(attachLabel, 0, 3);
+
+        _attachments.Dock = DockStyle.Fill;
+        _attachments.CheckOnClick = true;
+        _attachments.BackColor = Color.FromArgb(27, 32, 38);
+        _attachments.ForeColor = Color.Gainsboro;
+        _attachments.BorderStyle = BorderStyle.FixedSingle;
+        _attachments.Items.AddRange(["Optic / sight", "Muzzle", "Barrel", "Underbarrel / grip", "Magazine", "Stock", "Rear grip", "Laser", "Ammunition type"]);
+        layout.Controls.Add(_attachments, 1, 3);
+
+        var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = false };
+        var save = new Button { Text = "Export loadout JSON", Width = 180, Height = 32, FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(40, 95, 88), ForeColor = Color.White };
+        save.FlatAppearance.BorderSize = 0;
+        save.Click += (_, _) => ExportLoadout();
+        var clear = new Button { Text = "Clear attachments", Width = 155, Height = 32, FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(48, 54, 61), ForeColor = Color.White };
+        clear.FlatAppearance.BorderSize = 0;
+        clear.Click += (_, _) => { for (var i = 0; i < _attachments.Items.Count; i++) _attachments.SetItemChecked(i, false); };
+        buttons.Controls.AddRange([save, clear]);
+        layout.Controls.Add(buttons, 1, 4);
+
+        var footnote = new Label
+        {
+            Text = "Preset editor only — exact MW4 weapon IDs and attachment names await build-specific verification.",
+            Dock = DockStyle.Fill,
+            ForeColor = Color.FromArgb(145, 155, 165),
+            TextAlign = ContentAlignment.MiddleLeft,
+            Font = new Font("Segoe UI", 8.5f)
+        };
+        layout.Controls.Add(footnote, 0, 5);
+        layout.SetColumnSpan(footnote, 2);
+
+        group.Controls.Add(layout);
+        return group;
+    }
+
+    private static void AddField(TableLayoutPanel layout, int row, string labelText, Control input)
+    {
+        layout.Controls.Add(new Label { Text = labelText, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Color.Gainsboro }, 0, row);
+        layout.Controls.Add(input, 1, row);
+    }
+
+    private static void StyleInput(Control input)
+    {
+        input.Dock = DockStyle.Fill;
+        input.BackColor = Color.FromArgb(30, 36, 42);
+        input.ForeColor = Color.Gainsboro;
+        input.Font = new Font("Segoe UI", 9F);
+    }
+
+    private void ExportLoadout()
+    {
+        var preset = new
+        {
+            game = "Call of Duty: Modern Warfare 4",
+            mode = "single-player",
+            name = string.IsNullOrWhiteSpace(_loadoutName.Text) ? "My loadout" : _loadoutName.Text.Trim(),
+            slot = _weaponSlot.SelectedItem?.ToString(),
+            weaponClass = _weaponClass.SelectedItem?.ToString(),
+            attachments = _attachments.CheckedItems.Cast<string>().ToArray(),
+            note = "Template only. Weapon IDs and in-game application are not yet mapped."
+        };
+
+        using var dialog = new SaveFileDialog
+        {
+            Title = "Export MW4 loadout preset",
+            Filter = "JSON preset (*.json)|*.json",
+            FileName = "mw4-loadout.json"
+        };
+
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+
+        File.WriteAllText(dialog.FileName, JsonSerializer.Serialize(preset, new JsonSerializerOptions { WriteIndented = true }));
+        MessageBox.Show("Loadout preset exported.", "MW4 Trainer", MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
     private void RefreshGameStatus()
     {
-        // Candidate process names only; verify the actual executable before implementing a game adapter.
-        var found = new[] { "cod", "ModernWarfare4" }
-            .SelectMany(Process.GetProcessesByName)
-            .FirstOrDefault();
+        // Screenshot confirms the executable filename: sp26-cod.exe (process name omits .exe).
+        using var found = Process.GetProcessesByName("sp26-cod").FirstOrDefault();
 
         if (found is null)
         {
@@ -136,9 +264,8 @@ public sealed class MainForm : Form
             return;
         }
 
-        _connection.Text = $"●  PROCESS FOUND  /  PID {found.Id}";
+        _connection.Text = $"●  SP26-COD FOUND  /  PID {found.Id}";
         _connection.ForeColor = Color.LightGreen;
-        found.Dispose();
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)
