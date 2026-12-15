@@ -11,7 +11,7 @@ Independent Windows Forms/.NET 8 desktop project for offline loadout and trainer
 - Exports a loadout as JSON.
 - Saves and loads trainer profiles (loadout + selected profile options) as JSON.
 - Detects the process name `sp26-cod.exe`.
-- Includes a read-only executable SHA-256 checker.
+- Includes a read-only executable SHA-256 checker and an in-app compatibility report exporter (path, file metadata, SHA-256, comparison result, and process-detection snapshot).
 - Validates catalogue structure, required fields, and duplicate IDs/names/slots in CI.
 
 ## Important scope limitation
@@ -28,6 +28,8 @@ The catalogue is explicitly Multiplayer/DMZ launch data. Campaign mission availa
 4. Extract the ZIP and run `MW4Trainer.exe`.
 
 The workflow publishes a self-contained Windows x64 build; a separate .NET runtime installation should not be required.
+
+The app's **Build check / report** button lets you select `sp26-cod.exe`, computes its SHA-256 without modifying it, compares it with the documented public Toolkit fingerprint and the previously observed user-provided fingerprint, then saves a JSON diagnostic report. A hash match alone does not establish that an in-game adapter is compatible.
 
 ## Build from source
 
