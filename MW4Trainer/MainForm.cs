@@ -214,11 +214,12 @@ public sealed class MainForm : Form
         var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = features.Length };
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 68));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 32));
-        foreach (var feature in features)
+        for (var index = 0; index < features.Length; index++)
         {
-            grid.Controls.Add(new Label { Text = feature, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Color.Gainsboro }, 0, grid.RowCount - features.Length + Array.IndexOf(features, feature));
+            var feature = features[index];
+            grid.Controls.Add(new Label { Text = feature, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Color.Gainsboro }, 0, index);
             var state = new Label { Text = "NOT AVAILABLE", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Color.FromArgb(145, 150, 155), BackColor = Color.FromArgb(35, 40, 46), Margin = new Padding(4, 5, 4, 5) };
-            grid.Controls.Add(state, 1, Array.IndexOf(features, feature));
+            grid.Controls.Add(state, 1, index);
         }
         group.Controls.Add(grid);
         return group;
