@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Drawing;
 using System.Text.Json;
+using System.Security.Cryptography;
 
 namespace MW4Trainer;
 
@@ -56,6 +57,11 @@ public sealed class MainForm : Form
         _connection.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         _connection.Location = new Point(820, 30);
         header.Controls.Add(_connection);
+        var diagnostics = MakeButton("Build check / report", Color.FromArgb(65, 75, 88), 150);
+        diagnostics.Location = new Point(820, 62);
+        diagnostics.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        diagnostics.Click += (_, _) => CheckExecutableAndExportReport();
+        header.Controls.Add(diagnostics);
         Controls.Add(header);
 
         var notice = new Label
@@ -384,6 +390,63 @@ public sealed class MainForm : Form
     {
         for (var i = 0; i < _attachments.Items.Count; i++)
             _attachments.SetItemChecked(i, false);
+    }
+
+    private void CheckExecutableAndExportReport()
+    {
+        const string observedHash = "69BCA6D6E9DD874D0E9B194A300F1DDF9FFC264B1081F78E0E4E7D7FF4C0408E";
+        const string toolkitHash = "b658c6b3096841240a12ccd820f65a6517fe3be63b5489ed9ee55628d4eb3475";
+        using var picker = new OpenFileDialog
+        {
+            Title = "Select sp26-cod.exe for read-only compatibility check",
+            Filter = "Game executable (sp26-cod.exe)|sp26-cod.exe|Executable (*.exe)|*.exe",
+            FileName = "sp26-cod.exe"
+        };
+        if (picker.ShowDialog(this) != DialogResult.OK) return;
+
+        try
+        {
+            var info = new FileInfo(picker.FileName);
+            var hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(picker.FileName)));
+            var result = hash.Equals(toolkitHash, StringComparison.OrdinalIgnoreCase)
+                ? "MATCHES_PUBLIC_TOOLKIT_HASH"
+                : hash.Equals(observedHash, StringComparison.OrdinalIgnoreCase)
+                    ? "KNOWN_BUILD_MISMATCH"
+                    : "UNSUPPORTED_OR_UNVERIFIED_BUILD";
+            var report = new
+            {
+                Application = "MW4 Single Player Trainer",
+                CheckedAtUtc = DateTime.UtcNow,
+                ExecutablePath = info.FullName,
+                FileSizeBytes = info.Length,
+                LastWriteTimeUtc = info.LastWriteTimeUtc,
+                Sha256 = hash,
+                PublicToolkitReferenceHash = toolkitHash,
+                UserProvidedObservedHash = observedHash,
+                CompatibilityResult = result,
+                GameProcessDetected = Process.GetProcessesByName("sp26-cod").Any(),
+                Important = "Hash comparison only. A matching fingerprint is not proof that gameplay modification is safe or supported. No process memory was read or changed."
+            };
+
+            using var save = new SaveFileDialog
+            {
+                Title = "Save compatibility diagnostic report",
+                Filter = "JSON report (*.json)|*.json",
+                FileName = "mw4-compatibility-report.json"
+            };
+            if (save.ShowDialog(this) != DialogResult.OK) return;
+            File.WriteAllText(save.FileName, JsonSerializer.Serialize(report, JsonOptions));
+
+            MessageBox.Show(
+                $"SHA-256: {hash}\r\nResult: {result}\r\n\r\nDiagnostic report saved. This is a fingerprint comparison only; it does not validate an in-game adapter.",
+                "MW4 Compatibility Check",
+                MessageBoxButtons.OK,
+                result == "MATCHES_PUBLIC_TOOLKIT_HASH" ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Could not inspect executable: {ex.Message}", "MW4 Compatibility Check", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 
     private void RefreshGameStatus()
