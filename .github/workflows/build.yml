@@ -4,10 +4,12 @@ on:
   push:
     paths:
       - "MW4Trainer/**"
+      - "tools/**"
       - ".github/workflows/build.yml"
   pull_request:
     paths:
       - "MW4Trainer/**"
+      - "tools/**"
       - ".github/workflows/build.yml"
   workflow_dispatch:
 
@@ -17,6 +19,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Validate arsenal catalogue
+        shell: pwsh
+        run: .\tools\Validate-Catalog.ps1
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
