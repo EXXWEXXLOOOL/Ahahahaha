@@ -9,6 +9,6 @@
     <RootNamespace>MW4Trainer</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <Content Include="Data\ArsenalCatalog.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Data\ArsenalCatalog.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
