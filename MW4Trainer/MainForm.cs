@@ -15,7 +15,9 @@ public sealed class MainForm : Form
     private readonly CheckedListBox _attachments = new();
     private readonly TextBox _loadoutName = new();
     private readonly Label _weaponInfo = new();
+    private readonly Dictionary<string, CheckBox> _featureChecks = new();
     private List<WeaponEntry> _catalog = [];
+
     private readonly string[] _attachmentTypes =
     [
         "Optic", "Muzzle", "Barrel", "Underbarrel", "Magazine", "Rear Grip",
@@ -30,41 +32,53 @@ public sealed class MainForm : Form
         ("EQUIPMENT", ["Infinite grenades", "Infinite equipment", "Instant equipment recharge"]),
         ("AI", ["Freeze enemies", "Disable enemy detection", "Passive AI"]),
         ("WORLD", ["Pause game time", "Slow motion", "Time multiplier"]),
-        ("EXTRAS", ["Free camera", "FOV override", "Save current profile"])
+        ("EXTRAS", ["Free camera", "FOV override"])
     ];
+
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     public MainForm()
     {
         Text = "MW4 // SINGLE PLAYER TRAINER";
-        MinimumSize = new Size(900, 760);
-        Size = new Size(1040, 900);
+        MinimumSize = new Size(940, 760);
+        Size = new Size(1080, 960);
         BackColor = Color.FromArgb(15, 18, 22);
         ForeColor = Color.Gainsboro;
         Font = new Font("Segoe UI", 9F);
         StartPosition = FormStartPosition.CenterScreen;
 
-        var header = new Panel { Dock = DockStyle.Top, Height = 105, BackColor = Color.FromArgb(23, 29, 35), Padding = new Padding(22, 16, 22, 10) };
-        var title = new Label { Text = "MODERN WARFARE 4", Font = new Font("Segoe UI", 19, FontStyle.Bold), ForeColor = Color.FromArgb(235, 240, 244), AutoSize = true, Location = new Point(20, 12) };
-        var subtitle = new Label { Text = "SINGLE PLAYER TRAINER  /  DEVELOPMENT BUILD", ForeColor = Color.FromArgb(125, 150, 160), AutoSize = true, Location = new Point(23, 51) };
+        var header = new Panel { Dock = DockStyle.Top, Height = 105, BackColor = Color.FromArgb(23, 29, 35) };
+        header.Controls.Add(new Label { Text = "MODERN WARFARE 4", Font = new Font("Segoe UI", 19, FontStyle.Bold), ForeColor = Color.FromArgb(235, 240, 244), AutoSize = true, Location = new Point(22, 12) });
+        header.Controls.Add(new Label { Text = "SINGLE PLAYER TRAINER  /  PROFILE BUILDER", ForeColor = Color.FromArgb(125, 150, 160), AutoSize = true, Location = new Point(25, 53) });
         _connection.Text = "●  GAME NOT DETECTED";
         _connection.ForeColor = Color.SandyBrown;
         _connection.AutoSize = true;
         _connection.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        _connection.Location = new Point(790, 27);
-        header.Controls.AddRange([title, subtitle, _connection]);
+        _connection.Location = new Point(820, 30);
+        header.Controls.Add(_connection);
         Controls.Add(header);
 
         var notice = new Label
         {
             Dock = DockStyle.Top,
-            Height = 48,
-            Padding = new Padding(18, 8, 18, 6),
-            Text = "BUILD MISMATCH: this executable is not the Campaign Toolkit's supported Steam build. Arsenal is a preset editor; no game memory is modified.",
+            Height = 52,
+            Padding = new Padding(18, 7, 18, 7),
+            Text = "OFFLINE PROFILE MODE: options below are saved as presets only. No game memory is modified; this executable build has no validated gameplay adapter.",
             ForeColor = Color.FromArgb(235, 190, 110),
             BackColor = Color.FromArgb(43, 35, 24),
             TextAlign = ContentAlignment.MiddleLeft
         };
         Controls.Add(notice);
+
+        var footer = new Panel { Dock = DockStyle.Bottom, Height = 48, BackColor = Color.FromArgb(23, 29, 35) };
+        footer.Controls.Add(new Label
+        {
+            Dock = DockStyle.Fill,
+            Text = "F1 Help   |   F5 Re-scan game   |   F6 Save profile   |   F7 Load profile",
+            ForeColor = Color.FromArgb(140, 155, 165),
+            TextAlign = ContentAlignment.MiddleCenter
+        });
+        Controls.Add(footer);
 
         var scroll = new FlowLayoutPanel
         {
@@ -76,27 +90,18 @@ public sealed class MainForm : Form
             BackColor = BackColor
         };
         Controls.Add(scroll);
-
         scroll.Controls.Add(BuildArsenalPanel());
         foreach (var section in Sections)
             scroll.Controls.Add(BuildFeaturePanel(section.Group, section.Features));
-
-        var footer = new Panel { Dock = DockStyle.Bottom, Height = 54, BackColor = Color.FromArgb(23, 29, 35) };
-        footer.Controls.Add(new Label
-        {
-            Dock = DockStyle.Fill,
-            Text = "F1  Help     |     F5  Re-scan game     |     Offline campaign only",
-            ForeColor = Color.FromArgb(140, 155, 165),
-            TextAlign = ContentAlignment.MiddleCenter
-        });
-        Controls.Add(footer);
 
         KeyPreview = true;
         KeyDown += (_, e) =>
         {
             if (e.KeyCode == Keys.F5) RefreshGameStatus();
+            if (e.KeyCode == Keys.F6) SaveProfile();
+            if (e.KeyCode == Keys.F7) LoadProfile();
             if (e.KeyCode == Keys.F1)
-                MessageBox.Show("The Arsenal reads the public launch weapon catalogue and exports local JSON presets. Applying items inside the campaign is not implemented for this executable build.", "MW4 Trainer", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show("This build manages local loadout and feature presets. It detects sp26-cod.exe but does not write to its memory or apply gameplay changes. Profile options are preparation only until a compatible campaign adapter is independently validated.", "MW4 Trainer", MessageBoxButtons.OK, MessageBoxIcon.Information);
         };
 
         LoadCatalog();
@@ -112,8 +117,8 @@ public sealed class MainForm : Form
             Text = "ARSENAL  /  WEAPON & LOADOUT BUILDER",
             ForeColor = Color.FromArgb(110, 190, 180),
             Font = new Font("Segoe UI", 10, FontStyle.Bold),
-            Width = 930,
-            Height = 570,
+            Width = 970,
+            Height = 575,
             Padding = new Padding(14, 14, 14, 10),
             Margin = new Padding(0, 0, 0, 16)
         };
@@ -124,10 +129,10 @@ public sealed class MainForm : Form
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 72));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
 
         StyleInput(_search);
         _search.PlaceholderText = "Search weapon...";
@@ -171,10 +176,10 @@ public sealed class MainForm : Form
         AddField(root, 3, "Preset name", _loadoutName);
 
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = false };
-        var export = MakeButton("Export JSON", Color.FromArgb(40, 95, 88), 135);
+        var export = MakeButton("Export loadout", Color.FromArgb(40, 95, 88), 145);
         export.Click += (_, _) => ExportLoadout();
         var clear = MakeButton("Clear slots", Color.FromArgb(48, 54, 61), 125);
-        clear.Click += (_, _) => { for (var i = 0; i < _attachments.Items.Count; i++) _attachments.SetItemChecked(i, false); };
+        clear.Click += (_, _) => ClearAttachmentSlots();
         buttons.Controls.AddRange([export, clear]);
         root.Controls.Add(buttons, 1, 4);
 
@@ -188,13 +193,12 @@ public sealed class MainForm : Form
         {
             Dock = DockStyle.Fill,
             ForeColor = Color.FromArgb(145, 155, 165),
-            Text = "Catalog reflects official Multiplayer/DMZ launch data. Campaign mission availability and actual game asset IDs are unverified.",
+            Text = "Official Multiplayer/DMZ launch catalogue. Campaign availability and internal game asset IDs are unverified. Slots are categories, not individual attachments.",
             TextAlign = ContentAlignment.MiddleLeft,
             Font = new Font("Segoe UI", 8.5f)
         };
         root.Controls.Add(disclaimer, 0, 6);
         root.SetColumnSpan(disclaimer, 2);
-
         group.Controls.Add(root);
         return group;
     }
@@ -203,23 +207,40 @@ public sealed class MainForm : Form
     {
         var group = new GroupBox
         {
-            Text = name,
+            Text = name + "  /  PROFILE OPTIONS",
             ForeColor = Color.FromArgb(110, 190, 180),
             Font = new Font("Segoe UI", 10, FontStyle.Bold),
-            Width = 930,
-            Height = features.Length * 39 + 42,
+            Width = 970,
+            Height = features.Length * 38 + 46,
             Padding = new Padding(14, 12, 14, 8),
             Margin = new Padding(0, 0, 0, 14)
         };
         var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = features.Length };
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 68));
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 32));
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 66));
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 34));
         for (var index = 0; index < features.Length; index++)
         {
             var feature = features[index];
-            grid.Controls.Add(new Label { Text = feature, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Color.Gainsboro }, 0, index);
-            var state = new Label { Text = "NOT AVAILABLE", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Color.FromArgb(145, 150, 155), BackColor = Color.FromArgb(35, 40, 46), Margin = new Padding(4, 5, 4, 5) };
-            grid.Controls.Add(state, 1, index);
+            var check = new CheckBox
+            {
+                Text = feature,
+                Dock = DockStyle.Fill,
+                ForeColor = Color.Gainsboro,
+                CheckAlign = ContentAlignment.MiddleLeft,
+                TextAlign = ContentAlignment.MiddleLeft,
+                AutoSize = false
+            };
+            _featureChecks[feature] = check;
+            grid.Controls.Add(check, 0, index);
+            grid.Controls.Add(new Label
+            {
+                Text = "PRESET ONLY",
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleCenter,
+                ForeColor = Color.FromArgb(145, 150, 155),
+                BackColor = Color.FromArgb(35, 40, 46),
+                Margin = new Padding(4, 5, 4, 5)
+            }, 1, index);
         }
         group.Controls.Add(grid);
         return group;
@@ -238,6 +259,7 @@ public sealed class MainForm : Form
                 item.TryGetProperty("apex", out var apex) && apex.ValueKind == JsonValueKind.String ? apex.GetString() : null
             )).ToList();
 
+            _category.Items.Clear();
             _category.Items.Add("All categories");
             foreach (var category in _catalog.Select(w => w.Category).Distinct().OrderBy(x => x))
                 _category.Items.Add(category);
@@ -284,21 +306,84 @@ public sealed class MainForm : Form
             return;
         }
 
-        var preset = new
-        {
-            game = "Call of Duty: Modern Warfare 4",
-            targetMode = "single-player campaign (availability unverified)",
-            presetName = string.IsNullOrWhiteSpace(_loadoutName.Text) ? "My loadout" : _loadoutName.Text.Trim(),
-            weapon = new { weapon.Id, weapon.Name, weapon.Category },
-            selectedAttachmentSlots = _attachments.CheckedItems.Cast<string>().ToArray(),
-            generatedAtUtc = DateTime.UtcNow,
-            note = "Local preset template only. These display names are not internal asset IDs and are not injected into the game."
-        };
+        var preset = new LoadoutPreset(
+            "Call of Duty: Modern Warfare 4",
+            "single-player campaign (availability unverified)",
+            string.IsNullOrWhiteSpace(_loadoutName.Text) ? "My loadout" : _loadoutName.Text.Trim(),
+            new WeaponPreset(weapon.Id, weapon.Name, weapon.Category),
+            _attachments.CheckedItems.Cast<string>().ToArray(),
+            DateTime.UtcNow,
+            "Local preset template only; not injected into the game."
+        );
 
         using var dialog = new SaveFileDialog { Title = "Export MW4 loadout preset", Filter = "JSON preset (*.json)|*.json", FileName = "mw4-loadout.json" };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
-        File.WriteAllText(dialog.FileName, JsonSerializer.Serialize(preset, new JsonSerializerOptions { WriteIndented = true }));
+        File.WriteAllText(dialog.FileName, JsonSerializer.Serialize(preset, JsonOptions));
         MessageBox.Show("Loadout preset exported.", "MW4 Trainer", MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
+    private void SaveProfile()
+    {
+        var profile = new TrainerProfile(
+            "MW4 Single Player Trainer",
+            1,
+            _loadoutName.Text,
+            (_weapons.SelectedItem as WeaponEntry) is { } weapon ? new WeaponPreset(weapon.Id, weapon.Name, weapon.Category) : null,
+            _attachments.CheckedItems.Cast<string>().ToArray(),
+            _featureChecks.Where(pair => pair.Value.Checked).Select(pair => pair.Key).ToArray(),
+            DateTime.UtcNow
+        );
+
+        using var dialog = new SaveFileDialog { Title = "Save trainer profile", Filter = "MW4 profile (*.json)|*.json", FileName = "mw4-profile.json" };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        File.WriteAllText(dialog.FileName, JsonSerializer.Serialize(profile, JsonOptions));
+        MessageBox.Show("Profile saved. These are local presets, not active game modifications.", "MW4 Trainer", MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
+    private void LoadProfile()
+    {
+        using var dialog = new OpenFileDialog { Title = "Load trainer profile", Filter = "MW4 profile (*.json)|*.json" };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+
+        try
+        {
+            var profile = JsonSerializer.Deserialize<TrainerProfile>(File.ReadAllText(dialog.FileName))
+                ?? throw new InvalidDataException("Profile file is empty or invalid.");
+
+            _loadoutName.Text = profile.PresetName ?? "My loadout";
+            ClearAttachmentSlots();
+            foreach (var slot in profile.AttachmentSlots ?? [])
+            {
+                var index = _attachments.Items.IndexOf(slot);
+                if (index >= 0) _attachments.SetItemChecked(index, true);
+            }
+
+            foreach (var pair in _featureChecks)
+                pair.Value.Checked = profile.EnabledProfileOptions?.Contains(pair.Key, StringComparer.OrdinalIgnoreCase) == true;
+
+            if (profile.Weapon is not null)
+            {
+                var found = _catalog.FirstOrDefault(item => item.Id == profile.Weapon.Id);
+                if (found is not null)
+                {
+                    _search.Clear();
+                    _category.SelectedItem = "All categories";
+                    _weapons.SelectedItem = _weapons.Items.Cast<object>().FirstOrDefault(item => item is WeaponEntry entry && entry.Id == found.Id);
+                }
+            }
+
+            MessageBox.Show("Profile loaded. Options remain preset-only and have not been applied to the game.", "MW4 Trainer", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Could not load profile.\n{ex.Message}", "MW4 Trainer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    private void ClearAttachmentSlots()
+    {
+        for (var i = 0; i < _attachments.Items.Count; i++)
+            _attachments.SetItemChecked(i, false);
     }
 
     private void RefreshGameStatus()
@@ -346,4 +431,8 @@ public sealed class MainForm : Form
     {
         public override string ToString() => Name;
     }
+
+    private sealed record WeaponPreset(string Id, string Name, string Category);
+    private sealed record LoadoutPreset(string Game, string TargetMode, string PresetName, WeaponPreset Weapon, string[] SelectedAttachmentSlots, DateTime GeneratedAtUtc, string Note);
+    private sealed record TrainerProfile(string Product, int SchemaVersion, string PresetName, WeaponPreset? Weapon, string[]? AttachmentSlots, string[]? EnabledProfileOptions, DateTime SavedAtUtc);
 }
